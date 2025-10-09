@@ -41,7 +41,8 @@ public class HelloClient {
         if (args[0].equals("list")) {
             try {
                 int page = 0;
-                while (true) {
+                int maxPages = 1000;
+                while (page < maxPages) {
                     String url = baseUrl + "/posts?page=" + page;
                     Map response = restTemplate.getForObject(url, Map.class);
 
@@ -58,7 +59,7 @@ public class HelloClient {
                     }
 
                     Boolean isLast = (Boolean) response.get("last");
-                    if (isLast) {
+                    if (isLast == null || isLast) {
                         break;
                     }
                     page++;
@@ -82,16 +83,23 @@ public class HelloClient {
                 requestBody.put("message", args[1]);
                 requestBody.put("token", token);
 
-                Map response = restTemplate.postForObject(url, requestBody, Map.class);
+                String response = restTemplate.postForObject(url, requestBody, String.class);
 
-                Long id = Long.valueOf(response.get("id").toString());
-                String text = (String) response.get("message");
-                String responseAuthor = (String) response.get("author");
+                // After posting, fetch the latest post to display it
+                Map getResponse = restTemplate.getForObject(baseUrl + "/posts?page=0&size=1", Map.class);
+                List<Map> messages = (List<Map>) getResponse.get("content");
 
-                ZoneId zone = ZoneId.systemDefault();
-                DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-                var zdt = Instant.ofEpochMilli(id).atZone(zone);
-                System.out.printf("%s %s said %s%n", zdt.format(dtf), responseAuthor, text);
+                if (!messages.isEmpty()) {
+                    Map latestMessage = messages.get(0);
+                    Long id = Long.valueOf(latestMessage.get("id").toString());
+                    String text = (String) latestMessage.get("message");
+                    String responseAuthor = (String) latestMessage.get("author");
+
+                    ZoneId zone = ZoneId.systemDefault();
+                    DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+                    var zdt = Instant.ofEpochMilli(id).atZone(zone);
+                    System.out.printf("%s %s said %s%n", zdt.format(dtf), responseAuthor, text);
+                }
 
             } catch (Exception e) {
                 System.out.println(e.getMessage());
